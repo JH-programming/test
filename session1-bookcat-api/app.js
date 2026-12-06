@@ -42,6 +42,8 @@ app.delete('/books/:isbn/copies/:copyNo', bookCopyController.deleteCopy);
 app.put('/books/:isbn/copies/:copyNo/rent', bookCopyController.rentCopy);
 app.put('/books/:isbn/copies/:copyNo/return', bookCopyController.returnCopy);
 
+app.post('/books/:isbn/copies', bookCopyController.createCopy);
+
 app.listen(3000, () => {
     console.log('Listening on port 3000');
 });

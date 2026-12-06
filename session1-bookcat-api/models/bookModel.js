@@ -28,7 +28,7 @@ async function getBookByIsbn(isbn) {
             'SELECT ISBN, Title, YearPublish, PublisherID, BookCat FROM Book WHERE ISBN = @isbn'
         );
 
-    return result.recordset[0];
+    return result.recordset[0] || null;
 }
 
 async function createBook(bookData) {

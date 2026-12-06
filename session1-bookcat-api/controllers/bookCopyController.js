@@ -1,8 +1,15 @@
 const Joi = require('joi');
+const bookModel = require('../models/bookModel');
 
 const copySchema = Joi.object({
     isbn: Joi.string().length(10).required(),
     copyNo: Joi.number().integer().min(1).required()
+});
+
+const addCopySchema = Joi.object({
+    isbn: Joi.string().length(10).required(),
+    copyNo: Joi.number().integer().min(1).max(255).required(),   // tinyint: 0 to 255
+    rentalRate: Joi.number().min(2.5).required(),                 // CHECK (RentalRate >= 2.50)
 });
 
 const bookCopyModel = require('../models/bookCopyModel');
@@ -144,10 +151,73 @@ async function returnCopy(req, res) {
     }
 }
 
+
+// Fix-it:
+// 1. They get 500.
+// 2. addCopy fails because the ISBN does not exist in Book,
+//    causing the foreign key constraint to fail.
+// 3. Missing:
+/// const book = await bookModel.getBookByIsbn(value.isbn);
+/// if (book === null) return res.status(404).json({ error: 'Not found' });
+//
+// These lines go before getCopy().
+
+async function createCopy(req, res) {
+    const body = req.body || {};
+
+    const { error, value } = addCopySchema.validate({
+        isbn: req.params.isbn,
+        copyNo: body.copyNo,
+        rentalRate: body.rentalRate
+    });
+
+    if (error) {
+        return res.status(400).json({
+            error: error.details[0].message
+        });
+    }
+
+    try {
+        const book = await bookModel.getBookByIsbn(value.isbn);
+
+        if (book === null) {
+            return res.status(404).json({
+                error: 'Not found'
+            });
+        }
+
+        const existing = await bookCopyModel.getCopy(
+            value.isbn,
+            value.copyNo
+        );
+
+        if (existing !== null) {
+            return res.status(409).json({
+                error: 'Copy already exists'
+            });
+        }
+
+        const copy = await bookCopyModel.addCopy(
+            value.isbn,
+            value.copyNo,
+            value.rentalRate
+        );
+
+        res.status(201).json(copy);
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: 'Database error'
+        });
+    }
+}
+
 module.exports = {
     getCopy,
     updateRate,
     deleteCopy,
     rentCopy,
-    returnCopy
+    returnCopy,
+    createCopy
 };
